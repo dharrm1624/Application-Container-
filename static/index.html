@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering Calculator</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --surface: #090f1d;
+      --border: #26344d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --sci: #1b2842;
+      --sci-hover: #253659;
+      --op: #24324c;
+      --op-hover: #334669;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1b2944 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 820px;
+      display: grid;
+      grid-template-columns: 1fr 250px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 760px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        max-width: 480px;
+      }
+    }
+
+    .calculator,
+    .history-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .mode-pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .mode-pill:hover {
+      background: rgba(56, 189, 248, 0.25);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+
+    .status-badge.online .status-dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+    }
+
+    .status-badge.online {
+      color: #dcfce7;
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+
+    .status-badge.offline .status-dot {
+      background: var(--danger);
+    }
+
+    .status-badge.offline {
+      color: #fee2e2;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .display {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .expr-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 1.28rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      text-align: right;
+    }
+
+    .expr-input::placeholder {
+      color: #475569;
+    }
+
+    .result-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(51, 65, 85, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .result-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      text-align: right;
+      color: var(--accent);
+      word-break: break-all;
+      min-height: 2rem;
+    }
+
+    .result-value.error {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #fca5a5;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.73rem;
+      color: var(--muted);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .keypad-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sci-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    button.key {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #1e293b;
+      color: var(--text);
+      font-size: 1.02rem;
+      font-weight: 600;
+      border-radius: 10px;
+      padding: 12px 6px;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.06s ease;
+      user-select: none;
+    }
+
+    button.key:hover {
+      background: #2b3a54;
+    }
+
+    button.key:active {
+      transform: scale(0.97);
+    }
+
+    button.sci {
+      background: var(--sci);
+      color: #cbd5e1;
+      font-size: 0.82rem;
+      padding: 9px 4px;
+      border-radius: 8px;
+    }
+
+    button.sci:hover {
+      background: var(--sci-hover);
+      color: var(--text);
+    }
+
+    button.mem {
+      background: #162238;
+      color: #a5b4fc;
+      font-size: 0.8rem;
+      padding: 9px 4px;
+      border-radius: 8px;
+    }
+
+    button.mem:hover {
+      background: #223354;
+    }
+
+    button.op {
+      background: var(--op);
+      color: var(--accent);
+    }
+
+    button.op:hover {
+      background: var(--op-hover);
+    }
+
+    button.clear {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+    }
+
+    button.clear:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    button.equals {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #082f49;
+      font-weight: 700;
+    }
+
+    button.equals:hover {
+      background: var(--accent-hover);
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .history-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .history-clear {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .history-clear:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 410px;
+      overflow-y: auto;
+    }
+
+    .history-empty {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 20px 8px;
+    }
+
+    .history-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: border-color 0.12s ease;
+    }
+
+    .history-item:hover {
+      border-color: var(--accent);
+    }
+
+    .history-expr {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      word-break: break-all;
+    }
+
+    .history-res {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-align: right;
+      margin-top: 2px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <main class="calculator">
+      <header class="header">
+        <div class="title-group">
+          <div class="title">Engineering Calculator</div>
+          <button type="button" id="angleModeBtn" class="mode-pill" title="Toggle Degrees / Radians">
+            RAD
+          </button>
+        </div>
+        <div id="statusBadge" class="status-badge">
+          <span class="status-dot"></span>
+          <span id="statusText">Checking...</span>
+        </div>
+      </header>
+
+      <section class="display">
+        <input
+          id="expressionInput"
+          class="expr-input"
+          type="text"
+          inputmode="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="sin(pi / 4)^2 + sqrt(16)"
+          aria-label="Engineering math expression"
+        />
+        <div class="result-panel">
+          <div id="resultValue" class="result-value">0</div>
+          <div class="meta-row">
+            <span id="execTime">Time: -- ms</span>
+            <span id="memoryIndicator">Mem: 0</span>
+            <span id="containerId">Host: --</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="keypad-section" aria-label="Engineering calculator keypad">
+        <div class="sci-grid">
+          <button type="button" class="key mem" data-action="mc">MC</button>
+          <button type="button" class="key mem" data-action="mr">MR</button>
+          <button type="button" class="key mem" data-action="mplus">M+</button>
+          <button type="button" class="key mem" data-action="ans">ANS</button>
+          <button type="button" class="key sci" data-insert="pi">π</button>
+          <button type="button" class="key sci" data-insert="e">e</button>
+
+          <button type="button" class="key sci" data-insert="sin(">sin</button>
+          <button type="button" class="key sci" data-insert="cos(">cos</button>
+          <button type="button" class="key sci" data-insert="tan(">tan</button>
+          <button type="button" class="key sci" data-insert="asin(">asin</button>
+          <button type="button" class="key sci" data-insert="acos(">acos</button>
+          <button type="button" class="key sci" data-insert="atan(">atan</button>
+
+          <button type="button" class="key sci" data-insert="sinh(">sinh</button>
+          <button type="button" class="key sci" data-insert="cosh(">cosh</button>
+          <button type="button" class="key sci" data-insert="tanh(">tanh</button>
+          <button type="button" class="key sci" data-insert="ln(">ln</button>
+          <button type="button" class="key sci" data-insert="log(">log₁₀</button>
+          <button type="button" class="key sci" data-insert="log2(">log₂</button>
+
+          <button type="button" class="key sci" data-insert="sqrt(">√</button>
+          <button type="button" class="key sci" data-insert="cbrt(">∛</button>
+          <button type="button" class="key sci" data-insert="exp(">eˣ</button>
+          <button type="button" class="key sci" data-insert="^2">x²</button>
+          <button type="button" class="key sci" data-insert="^">xʸ</button>
+          <button type="button" class="key sci" data-insert="factorial(">n!</button>
+
+          <button type="button" class="key sci" data-insert="abs(">|x|</button>
+          <button type="button" class="key sci" data-insert="round(">round</button>
+          <button type="button" class="key sci" data-insert="floor(">floor</button>
+          <button type="button" class="key sci" data-insert="ceil(">ceil</button>
+          <button type="button" class="key sci" data-insert="tau">τ</button>
+          <button type="button" class="key sci" data-insert="phi">φ</button>
+        </div>
+
+        <div class="main-grid">
+          <button type="button" class="key clear" data-action="clear">AC</button>
+          <button type="button" class="key op" data-insert="(">(</button>
+          <button type="button" class="key op" data-insert=")">)</button>
+          <button type="button" class="key op" data-insert="%">%</button>
+          <button type="button" class="key op" data-action="backspace" aria-label="Backspace">&#9003;</button>
+
+          <button type="button" class="key" data-insert="7">7</button>
+          <button type="button" class="key" data-insert="8">8</button>
+          <button type="button" class="key" data-insert="9">9</button>
+          <button type="button" class="key op" data-insert="/">/</button>
+          <button type="button" class="key op" data-insert="//">//</button>
+
+          <button type="button" class="key" data-insert="4">4</button>
+          <button type="button" class="key" data-insert="5">5</button>
+          <button type="button" class="key" data-insert="6">6</button>
+          <button type="button" class="key op" data-insert="*">*</button>
+          <button type="button" class="key op" data-insert=",">,</button>
+
+          <button type="button" class="key" data-insert="1">1</button>
+          <button type="button" class="key" data-insert="2">2</button>
+          <button type="button" class="key" data-insert="3">3</button>
+          <button type="button" class="key op" data-insert="-">-</button>
+          <button type="button" class="key equals" style="grid-row: span 2;" data-action="equals">=</button>
+
+          <button type="button" class="key" style="grid-column: span 2;" data-insert="0">0</button>
+          <button type="button" class="key" data-insert=".">.</button>
+          <button type="button" class="key op" data-insert="+">+</button>
+        </div>
+      </section>
+    </main>
+
+    <aside class="history-panel" aria-label="Calculation history">
+      <div class="history-header">
+        <div class="history-title">History</div>
+        <button type="button" id="clearHistoryBtn" class="history-clear">Clear</button>
+      </div>
+      <div id="historyList" class="history-list">
+        <div class="history-empty">No calculations yet.</div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const expressionInput = document.getElementById("expressionInput");
+    const resultValue = document.getElementById("resultValue");
+    const execTime = document.getElementById("execTime");
+    const containerId = document.getElementById("containerId");
+    const memoryIndicator = document.getElementById("memoryIndicator");
+    const statusBadge = document.getElementById("statusBadge");
+    const statusText = document.getElementById("statusText");
+    const angleModeBtn = document.getElementById("angleModeBtn");
+    const historyList = document.getElementById("historyList");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
+    let angleMode = "rad";
+    let lastAnswer = 0;
+    let memoryValue = 0;
+    const history = [];
+
+    function insertAtCursor(text) {
+      const start = expressionInput.selectionStart ?? expressionInput.value.length;
+      const end = expressionInput.selectionEnd ?? expressionInput.value.length;
+      const current = expressionInput.value;
+      expressionInput.value = current.slice(0, start) + text + current.slice(end);
+      const nextPos = start + text.length;
+      expressionInput.setSelectionRange(nextPos, nextPos);
+      expressionInput.focus();
+    }
+
+    function renderHistory() {
+      if (history.length === 0) {
+        historyList.innerHTML = '<div class="history-empty">No calculations yet.</div>';
+        return;
+      }
+      historyList.innerHTML = "";
+      for (const item of history) {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.title = "Click to load expression";
+        div.innerHTML = `
+          <div class="history-expr"></div>
+          <div class="history-res"></div>
+        `;
+        div.querySelector(".history-expr").textContent = `${item.expression} (${item.angleMode.toUpperCase()})`;
+        div.querySelector(".history-res").textContent = `= ${item.result}`;
+        div.addEventListener("click", () => {
+          expressionInput.value = item.expression;
+          expressionInput.focus();
+        });
+        historyList.appendChild(div);
+      }
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/health", { cache: "no-store" });
+        if (!res.ok) throw new Error("Health check failed");
+        const data = await res.json();
+        statusBadge.classList.remove("offline");
+        statusBadge.classList.add("online");
+        statusText.textContent = `Online (${data.runtime})`;
+        if (data.container_id) {
+          containerId.textContent = `Host: ${data.container_id}`;
+        }
+      } catch (_) {
+        statusBadge.classList.remove("online");
+        statusBadge.classList.add("offline");
+        statusText.textContent = "Offline";
+      }
+    }
+
+    async function evaluateExpression() {
+      const expr = expressionInput.value.trim();
+      if (!expr) {
+        resultValue.classList.remove("error");
+        resultValue.textContent = "0";
+        return;
+      }
+
+      try {
+        const res = await fetch("/calculate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expression: expr, angle_mode: angleMode }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          resultValue.classList.add("error");
+          resultValue.textContent = data.detail || "Calculation error";
+          execTime.textContent = "Time: -- ms";
+          return;
+        }
+
+        lastAnswer = data.result;
+        resultValue.classList.remove("error");
+        resultValue.textContent = String(data.result);
+        execTime.textContent = `Time: ${data.execution_time_ms} ms`;
+        containerId.textContent = `Host: ${data.container_id}`;
+
+        history.unshift({ expression: expr, result: data.result, angleMode });
+        if (history.length > 20) history.pop();
+        renderHistory();
+      } catch (_) {
+        resultValue.classList.add("error");
+        resultValue.textContent = "Network error: backend unreachable";
+      }
+    }
+
+    angleModeBtn.addEventListener("click", () => {
+      angleMode = angleMode === "rad" ? "deg" : "rad";
+      angleModeBtn.textContent = angleMode.toUpperCase();
+      expressionInput.focus();
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      history.length = 0;
+      renderHistory();
+    });
+
+    document.querySelector(".keypad-section").addEventListener("click", (event) => {
+      const btn = event.target.closest("button");
+      if (!btn) return;
+
+      const action = btn.dataset.action;
+      const insertText = btn.dataset.insert;
+
+      if (action === "clear") {
+        expressionInput.value = "";
+        resultValue.classList.remove("error");
+        resultValue.textContent = "0";
+        execTime.textContent = "Time: -- ms";
+        expressionInput.focus();
+        return;
+      }
+
+      if (action === "backspace") {
+        const start = expressionInput.selectionStart ?? expressionInput.value.length;
+        const end = expressionInput.selectionEnd ?? expressionInput.value.length;
+        if (start !== end) {
+          expressionInput.value =
+            expressionInput.value.slice(0, start) + expressionInput.value.slice(end);
+          expressionInput.setSelectionRange(start, start);
+        } else if (start > 0) {
+          expressionInput.value =
+            expressionInput.value.slice(0, start - 1) + expressionInput.value.slice(start);
+          expressionInput.setSelectionRange(start - 1, start - 1);
+        }
+        expressionInput.focus();
+        return;
+      }
+
+      if (action === "equals") {
+        evaluateExpression();
+        return;
+      }
+
+      if (action === "ans") {
+        insertAtCursor(String(lastAnswer));
+        return;
+      }
+
+      if (action === "mc") {
+        memoryValue = 0;
+        memoryIndicator.textContent = "Mem: 0";
+        return;
+      }
+
+      if (action === "mr") {
+        insertAtCursor(String(memoryValue));
+        return;
+      }
+
+      if (action === "mplus") {
+        const numeric = Number(lastAnswer);
+        if (!Number.isNaN(numeric)) {
+          memoryValue += numeric;
+          memoryIndicator.textContent = `Mem: ${memoryValue}`;
+        }
+        return;
+      }
+
+      if (insertText !== undefined) {
+        insertAtCursor(insertText);
+      }
+    });
+
+    expressionInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        evaluateExpression();
+      } else if (event.key === "Escape") {
+        expressionInput.value = "";
+        resultValue.classList.remove("error");
+        resultValue.textContent = "0";
+      }
+    });
+
+    checkHealth();
+    setInterval(checkHealth, 5000);
+  </script>
+</body>
+</html>
